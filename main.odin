@@ -169,6 +169,7 @@ render :: proc(ctx: ^GameContext) {
   { rl.BeginMode3D(ctx.studio.camera)
     defer rl.EndMode3D()
     draw_world(ctx)
+    draw_billboards(ctx)
   } // End 3D Mode
   // No mode needed... I think
   draw_gui(ctx)

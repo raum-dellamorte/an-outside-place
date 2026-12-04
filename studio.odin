@@ -164,6 +164,19 @@ draw_gui :: proc(ctx: ^GameContext) {
   draw_combat_menu(ctx)
 }
 
+draw_billboards :: proc(ctx: ^GameContext) {
+  for &board in ctx.studio.billboards {
+    rl.DrawBillboardRec(
+      ctx.studio.camera,
+      rl.Texture {}, // ctx.textures[board.tex_idx] ???
+      rl.Rectangle { x = 0, y = 0, width = 100, height = 100},
+      board.pos,
+      [2]f32{2,2},
+      rl.WHITE,
+    )
+  }
+}
+
 draw_combat_log :: proc(ctx: ^GameContext) {
   if !ctx.should.draw_combat_log { return }
   cl : ^UiWindow = &ctx.combat_log
@@ -258,6 +271,7 @@ delete_studio :: proc(studio: Studio) {
 	shaders := _studio.shaders
   models := _studio.models
   textures := _studio.textures
+  billboards := _studio.billboards
 	for _ in 0..<len(shaders) {
     shader_set : ShaderSet = pop(&shaders)
 		rl.UnloadShader(shader_set.shader)
@@ -265,6 +279,7 @@ delete_studio :: proc(studio: Studio) {
 	delete_shaders(shaders)
   delete_models(models)
   delete_textures(textures)
+  delete(billboards)
 	// delete_mat_helper(mat_helper)
 }
 
@@ -297,10 +312,16 @@ Studio :: struct {
   shaders: [dynamic]ShaderSet,
   models: map[string]rl.Model,
   textures: map[string]rl.Texture,
+  billboards: [dynamic]Billboard,
   follow_drift: f32,
   pan_drift: f32,
   cam_above: f32,
   cam_behind: f32,
+}
+
+Billboard :: struct {
+  pos: [3]f32,
+  rect: rl.Rectangle,
 }
 
 ShaderSet :: struct {
