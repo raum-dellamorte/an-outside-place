@@ -13,25 +13,15 @@ MatError :: enum {
 TextureDir :: "res/textures/"
 TextureExt :: ".png"
 
-TextureItem :: struct {
-  file: string,
-  tex:  rl.Texture,
-}
-get_texture_by_name :: proc(textures: []TextureItem, name: string) -> (rl.Texture, MatError) {
-  for &t in textures {
-    if t.file == name { return t.tex, .Ok }
+gen_textures_map :: proc() -> map[string]rl.Texture {
+  out := make(map[string]rl.Texture)
+  files := []string {
+    "pixel-arrow-down", // Maybe don't hard code this
   }
-  return {}, .FileNotFound
-}
-
-gen_texture_list :: proc() -> []TextureItem {
-  out := []TextureItem {
-    {file = "cube-color-atlas", tex = {} }, // Maybe don't hard code this
-  }
-  for i in 0..<len(out) {
-    _file := []string { TextureDir, out[i].file, TextureExt }
-    file := strings.unsafe_string_to_cstring(strings.concatenate(_file))
-    out[i].tex = rl.LoadTexture(file)
+  for file in files {
+    _file := []string { TextureDir, file, TextureExt }
+    c_file := strings.unsafe_string_to_cstring(strings.concatenate(_file))
+    out[file] = rl.LoadTexture(c_file)
   }
   return out
 }
@@ -55,7 +45,7 @@ MatAssign :: struct {
 // shader for the nth, with respect to assignments[n], Material, along with the third Texture,
 // texures[2], and does not assign a color, thus leaving it at a zero value. And, while I'm
 // pedantically documenting, value is set directly.
-gen_materials :: proc(assignments: []MatAssign, shaders: ^[dynamic]ShaderSet, textures: []TextureItem, colors: []rl.Color) -> MaterialHelper {
+gen_materials :: proc(assignments: []MatAssign, shaders: ^[dynamic]ShaderSet, textures: ^map[string]rl.Texture, colors: []rl.Color) -> MaterialHelper {
   sz := len(assignments)
   matmaps := make([dynamic][11]rl.MaterialMap,sz,sz)
   mats := make([dynamic]rl.Material,sz,sz)
@@ -66,7 +56,7 @@ gen_materials :: proc(assignments: []MatAssign, shaders: ^[dynamic]ShaderSet, te
       mats[i].shader = shaders[a.shader - 1].shader
     }
     if len(a.texture) > 0 && a.texture[0] != "" {
-      if tex, ok := get_texture_by_name(textures, a.texture[0]); ok == .Ok {
+      if tex, ok := textures[a.texture[0]]; ok {
         mats[i].maps[0].texture = tex
       }
     }

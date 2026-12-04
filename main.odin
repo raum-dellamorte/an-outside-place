@@ -174,23 +174,7 @@ render :: proc(ctx: ^GameContext) {
   draw_gui(ctx)
 }
 
-draw_gui :: proc(ctx: ^GameContext) {
-  // Health and FPS and other garbage for the player to read
-  rl.DrawText(rl.TextFormat("FPS: % 6.02f", ctx.fps), 50, 50, 20, rl.RED)
-  // player := &ctx.world[get_active_player(ctx)]
-  draw_combat_log(ctx)
-  draw_combat_menu(ctx)
-}
-
-draw_world :: proc(ctx: ^GameContext) {
-  for &thing in ctx.world {
-    // rl.DrawCubeV(thing.pos, {f32(1), f32(1), f32(1)}, thing.color)
-    transform := rl.Matrix(la.matrix4_from_trs(
-      thing.pos, thing.rot, [3]f32{1,1,1},
-    )) * thing.model^.transform
-    draw_model(thing.model,transform)
-  }
-}
+// helpers
 
 get_active_player :: proc(ctx: ^GameContext) -> int {
   for thing, i in ctx.world {
@@ -225,33 +209,6 @@ check_for_collisions :: proc(ctx: ^GameContext) {
         break
       }
     }
-  }
-}
-
-combat_menu :: proc(ctx: ^GameContext) {
-  if !ctx.should.wait_for_player { return }
-  action_list := ActionList
-  ctx := ctx
-  // Need a player menu struct in the GameContext.
-  // Use the switch statement to manipulate the state
-  // of the menu.
-  switch get_menu_input() {
-  case .Up:
-  case .Dn:
-  case .Lt:
-  case .Rt:
-  case .Select:
-    // If the selected thing is an action, add that action
-    // to the player's action slots.
-    // If it's a submenu, enter the submenu.
-    // Temporarily, we can just assign Sword Attack and
-    // stop displaying the menu.
-    player := &ctx.world[0]
-    select_first_target(ctx, player, .Enemy)
-    ctx.should.draw_combat_menu = false
-    ctx.should.wait_for_player = false
-  case .Cancel:
-  case .NoOp:
   }
 }
 

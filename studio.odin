@@ -1,12 +1,194 @@
 package raumortis
 
+import str "core:strings"
 import rl "vendor:raylib"
 import "core:math"
 import la "core:math/linalg"
+import "core:strings"
+import "core:os"
 
 Vec3X :: [3]f32{1,0,0}
 Vec3Y :: [3]f32{0,1,0}
 Vec3Z :: [3]f32{0,0,1}
+
+make_studio :: proc() -> Studio { // maybe take a Config struct? and an alloc?
+  // Camera
+  camera := rl.Camera3D {
+    position   = [3]f32{0, 2, 4},
+    target     = [3]f32{0, 0, 0},
+    up         = [3]f32{0, 1, 0},
+    fovy       = 90.0,
+    projection = rl.CameraProjection.PERSPECTIVE,
+  }
+  // Shaders
+  shaders := make_shaders_list()
+  if instanced, ok := load_shader_set(
+    "instanced",
+    {
+      {SLI.MATRIX_MVP, "mvp"},
+      {SLI.MATRIX_MODEL, "instance"},
+      {SLI.MATRIX_VIEW, "view"},
+      {SLI.MATRIX_PROJECTION, "projection"},
+    },
+    {"yOffset"},
+  ); ok {
+    append(&shaders, instanced)
+  }
+  if model_opacity, ok := load_shader_set(
+    "model_opacity",
+    nil,
+    {"opacity"}
+  ); ok {
+    append(&shaders, model_opacity)
+  }
+  
+  // // Material Assignments
+  // instanced_assign := MatAssign{2, {"cube-color-atlas"}, 1, 0.0}
+  
+  // // Fix Cube Materials
+  // cube_mat_helper := gen_materials(
+  //   {instanced_assign, },// it seems you must keep the vars you point to
+  //   shaders,                           // in scope. makes sense
+  //   &textures,
+  //   {},
+  // )
+  
+  // cube.materials = cube_mat_helper.pointer
+  models := make(map[string]rl.Model)
+  textures := gen_textures_map()
+  billboards := make([dynamic]Billboard, 0, 50)
+  
+  return Studio {
+    camera  = camera,
+    shaders = shaders,
+    models = models,
+    textures = textures,
+    follow_drift = 12.0,
+    pan_drift = 18.0,
+    cam_above = 1.5,
+    cam_behind = 3.5,
+  }
+}
+
+make_shaders_list :: proc() -> [dynamic]ShaderSet {
+  out := make([dynamic]ShaderSet,0,10)
+  return out
+}
+
+// load_*
+
+load_models :: proc(ctx: ^GameContext) {
+  model_list := [?][2]string{{"res/models/skeleton_game_piece.glb", "skelpc"}}
+  quarter_rt := la.quaternion_angle_axis(
+    -math.TAU / 4.0,
+    [3]f32{0,1,0},
+  )
+  for &model_file in model_list {
+    model := rl.LoadModel(str.clone_to_cstring(model_file[0]))
+    model.transform = rl.QuaternionToMatrix(quaternion128(1) * quarter_rt)
+    ctx^.studio.models[model_file[1]] = model
+  }
+  for &entity in ctx.world {
+    entity.model = &ctx.studio.models[entity.model_name]
+    entity.rot = la.quaternion_angle_axis(entity.y_rot * f32(math.TAU),[3]f32{0,1,0})
+  }
+}
+
+load_shader_set :: proc(name: string, default_values : []struct{id: SLI, name: cstring} = nil, extra_values : []string = nil) -> (set: ShaderSet, ok: bool) {
+  _vert := []string { ShaderDir, name, ".vs"}
+  vert := cat_to_cstr(_vert)
+  if !os.exists(cast(string)vert) {
+    vert = nil
+  }
+  _frag := []string { ShaderDir, name, ".fs"}
+  frag := cat_to_cstr(_frag)
+  if !os.exists(cast(string)frag) {
+    frag = nil
+  }
+  if vert == nil && frag == nil {
+    return {}, false
+  }
+  shader := rl.LoadShader(vert, frag)
+  for valset in default_values {
+    shader.locs[valset.id] = cast(i32)rl.GetShaderLocation(shader, valset.name)
+  }
+  locs : [dynamic]ShaderLoc
+  if len(extra_values) > 0 {
+    locs := make([dynamic]ShaderLoc, 0, 10)
+    for value in extra_values {
+      val := strings.unsafe_string_to_cstring(value)
+      loc := rl.GetShaderLocation(shader, val)
+      append(&locs,{value, loc})
+    }
+  }
+  return ShaderSet {
+    name = name,
+    shader = shader,
+    locs = locs,
+  }, true
+}
+
+// draw_*
+
+draw_world :: proc(ctx: ^GameContext) {
+  for &thing in ctx.world {
+    // rl.DrawCubeV(thing.pos, {f32(1), f32(1), f32(1)}, thing.color)
+    transform := rl.Matrix(la.matrix4_from_trs(
+      thing.pos, thing.rot, [3]f32{1,1,1},
+    )) * thing.model^.transform
+    draw_model(thing.model,transform)
+  }
+}
+
+draw_model :: proc(
+  model: ^rl.Model,
+  transform: #row_major matrix[4,4]f32,
+  // need the ShaderSet and opacity maybe defaulted to 255?
+  shader: ^ShaderSet = nil,
+  shader_vals: []struct{name: string, val: f32} = {},
+) {
+  for i in 0..<model.meshCount {
+    rl.DrawMesh(
+      model.meshes[i],
+      model.materials[model.meshMaterial[i]],
+      transform,
+    )
+  }
+}
+
+draw_gui :: proc(ctx: ^GameContext) {
+  // Health and FPS and other garbage for the player to read
+  rl.DrawText(rl.TextFormat("FPS: % 6.02f", ctx.fps), 50, 50, 20, rl.RED)
+  // player := &ctx.world[get_active_player(ctx)]
+  draw_combat_log(ctx)
+  draw_combat_menu(ctx)
+}
+
+draw_combat_log :: proc(ctx: ^GameContext) {
+  if !ctx.should.draw_combat_log { return }
+  cl : ^UiWindow = &ctx.combat_log
+  rl.DrawRectangleRounded(cl.bounds, .15, 5, { 100, 100, 100, 190 } )
+  // Odin is `for value, index in array ...` and not index, value
+  for line, i in msg_page_lines(&ctx.msg_system) {
+    txt := msg_read_line(&ctx.msg_system, line)
+    txt_y := i32(cl.txt_bounds.y) + (cast(i32)i * 25)
+    rl.DrawText(rl.TextFormat("%s", txt), i32(cl.txt_bounds.x), txt_y, 20, rl.WHITE)
+  }
+}
+
+draw_combat_menu :: proc(ctx: ^GameContext) {
+  if !ctx.should.draw_combat_menu { return }
+  cm: ^UiWindow = &ctx.combat_menu
+  rl.DrawRectangleRounded(cm.bounds, .15, 5, { 100, 100, 100, 190 } )
+  // 
+  {
+    txt := "Sword Attack"
+    txt_y := i32(cm.txt_bounds.y) //  + (cast(i32)i * 25)
+    rl.DrawText(rl.TextFormat("%s", txt), i32(cm.txt_bounds.x), txt_y, 20, rl.PURPLE)
+  }
+}
+
+// cam helpers
 
 cam_follow_world_target :: proc(ctx: ^GameContext) {
   target : #soa ^WorldEnvSOA
@@ -18,15 +200,6 @@ cam_follow_world_target :: proc(ctx: ^GameContext) {
   if target != nil {
     orbit_cam_target(ctx, target)
   }
-}
-
-get_cam_target :: proc(ctx: ^GameContext) -> int {
-  for thing, i in ctx.world {
-    if thing.is_cam_target {
-      return i
-    }
-  }
-  return -1 // fixme: this should probably return an error
 }
 
 orbit_cam_target :: proc(ctx: ^GameContext, target: #soa ^WorldEnvSOA) {
@@ -70,31 +243,73 @@ calc_cam_pos :: proc(
   return look_at_pos + behind_vec * behind + Vec3Y * above
 }
 
-draw_model :: proc(model: ^rl.Model, transform: #row_major matrix[4,4]f32) {
-  for i in 0..<model.meshCount {
-    rl.DrawMesh(
-      model.meshes[i],
-      model.materials[model.meshMaterial[i]],
-      transform,
-    )
+get_cam_target :: proc(ctx: ^GameContext) -> int {
+  for thing, i in ctx.world {
+    if thing.is_cam_target {
+      return i
+    }
   }
+  return -1 // fixme: this should probably return an error
 }
 
+// delete_*
 delete_studio :: proc(studio: Studio) {
 	_studio := studio
 	shaders := _studio.shaders
+  models := _studio.models
+  textures := _studio.textures
 	for _ in 0..<len(shaders) {
     shader_set : ShaderSet = pop(&shaders)
 		rl.UnloadShader(shader_set.shader)
 	}
-	delete(shaders)
+	delete_shaders(shaders)
+  delete_models(models)
+  delete_textures(textures)
 	// delete_mat_helper(mat_helper)
 }
+
+delete_shaders :: proc(shaders: [dynamic]ShaderSet) {
+  _shaders := shaders
+  for len(_shaders) > 0 {
+    set := pop(&_shaders)
+    delete(set.locs)
+  }
+  delete(_shaders)
+}
+
+delete_models :: proc(models: map[string]rl.Model) {
+  _models := models
+  for _,model in _models {
+    rl.UnloadModel(model)
+  }
+}
+
+delete_textures :: proc(textures: map[string]rl.Texture) {
+  _textures := textures
+  for _,tex in _textures {
+    rl.UnloadTexture(tex)
+  }
+}
+
+// structs
 Studio :: struct {
   camera: rl.Camera3D,
   shaders: [dynamic]ShaderSet,
+  models: map[string]rl.Model,
+  textures: map[string]rl.Texture,
   follow_drift: f32,
   pan_drift: f32,
   cam_above: f32,
   cam_behind: f32,
+}
+
+ShaderSet :: struct {
+  name: string,
+  shader: rl.Shader,
+  locs: [dynamic]ShaderLoc,
+}
+
+ShaderLoc :: struct {
+  name: string,
+  loc: i32,
 }

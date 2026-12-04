@@ -9,7 +9,7 @@ COMBAT_LOG_H :: 260.0
 COMBAT_MENU_W :: 500.0
 COMBAT_MENU_H :: 260.0
 
-// procs
+// new_*
 
 new_combat_log :: proc() -> UiWindow {
   win_w := cast(f32)rl.GetScreenWidth()
@@ -55,27 +55,30 @@ new_combat_menu :: proc() -> UiWindow {
   }
 }
 
-draw_combat_log :: proc(ctx: ^GameContext) {
-  if !ctx.should.draw_combat_log { return }
-  cl : ^UiWindow = &ctx.combat_log
-  rl.DrawRectangleRounded(cl.bounds, .15, 5, { 100, 100, 100, 190 } )
-  // Odin is `for value, index in array ...` and not index, value
-  for line, i in msg_page_lines(&ctx.msg_system) {
-    txt := msg_read_line(&ctx.msg_system, line)
-    txt_y := i32(cl.txt_bounds.y) + (cast(i32)i * 25)
-    rl.DrawText(rl.TextFormat("%s", txt), i32(cl.txt_bounds.x), txt_y, 20, rl.WHITE)
-  }
-}
-
-draw_combat_menu :: proc(ctx: ^GameContext) {
-  if !ctx.should.draw_combat_menu { return }
-  cm: ^UiWindow = &ctx.combat_menu
-  rl.DrawRectangleRounded(cm.bounds, .15, 5, { 100, 100, 100, 190 } )
-  // 
-  {
-    txt := "Sword Attack"
-    txt_y := i32(cm.txt_bounds.y) //  + (cast(i32)i * 25)
-    rl.DrawText(rl.TextFormat("%s", txt), i32(cm.txt_bounds.x), txt_y, 20, rl.PURPLE)
+combat_menu :: proc(ctx: ^GameContext) {
+  if !ctx.should.wait_for_player { return }
+  action_list := ActionList
+  ctx := ctx
+  // Need a player menu struct in the GameContext.
+  // Use the switch statement to manipulate the state
+  // of the menu.
+  switch get_menu_input() {
+  case .Up:
+  case .Dn:
+  case .Lt:
+  case .Rt:
+  case .Select:
+    // If the selected thing is an action, add that action
+    // to the player's action slots.
+    // If it's a submenu, enter the submenu.
+    // Temporarily, we can just assign Sword Attack and
+    // stop displaying the menu.
+    player := &ctx.world[0]
+    select_first_target(ctx, player, .Enemy)
+    ctx.should.draw_combat_menu = false
+    ctx.should.wait_for_player = false
+  case .Cancel:
+  case .NoOp:
   }
 }
 

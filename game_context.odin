@@ -1,7 +1,7 @@
 package raumortis
 
-import str "core:strings"
 import "core:math"
+import "base:runtime"
 import la "core:math/linalg"
 import rl "vendor:raylib"
 
@@ -17,14 +17,12 @@ make_game_context :: proc() -> GameContext {
   msg_system := make_msg_system(500, 50, 10)
   combat_log := new_combat_log()
   combat_menu := new_combat_menu()
-  models := make(map[string]rl.Model)
   combatants := make([dynamic]u32, 0, 50)
   prev_calc_times := [120]f64{0..<120 = 60.0}
   prev_draw_times := [120]f64{0..<120 = 60.0}
   return GameContext{
     world = world,
     studio = studio,
-    models = models,
     should = {},
     msg_system = msg_system,
     combat_log = combat_log,
@@ -37,86 +35,14 @@ make_game_context :: proc() -> GameContext {
   }
 }
 
-load_models :: proc(ctx: ^GameContext) {
-  model_list := [?][2]string{{"res/models/skeleton_game_piece.glb", "skelpc"}}
-  quarter_rt := la.quaternion_angle_axis(
-    -math.TAU / 4.0,
-    [3]f32{0,1,0},
-  )
-  for &model_file in model_list {
-    model := rl.LoadModel(str.clone_to_cstring(model_file[0]))
-    model.transform = rl.QuaternionToMatrix(quaternion128(1) * quarter_rt)
-    ctx^.models[model_file[1]] = model
-  }
-  for &entity in ctx.world {
-    entity.model = &ctx.models[entity.model_name]
-    entity.rot = la.quaternion_angle_axis(entity.y_rot * f32(math.TAU),[3]f32{0,1,0})
-  }
-}
-
-make_studio :: proc() -> Studio { // maybe take a Config struct? and an alloc?
-  // Camera
-  camera := rl.Camera3D {
-    position   = [3]f32{0, 2, 4},
-    target     = [3]f32{0, 0, 0},
-    up         = [3]f32{0, 1, 0},
-    fovy       = 90.0,
-    projection = rl.CameraProjection.PERSPECTIVE,
-  }
-  // Shaders
-  shaders := make_shaders_list()
-  instanced := get_shader_set("instanced")
-  instanced.shader.locs[SLI.MATRIX_MVP] = i32(
-    rl.GetShaderLocation(instanced.shader, "mvp"),
-  )
-  instanced.shader.locs[SLI.MATRIX_MODEL] = i32(
-    rl.GetShaderLocationAttrib(instanced.shader, "instance"),
-  )
-  _instanced_shader_yOffset := rl.GetShaderLocation(instanced.shader, "yOffset")
-  instanced.shader.locs[SLI.MATRIX_VIEW] = i32(
-    rl.GetShaderLocation(instanced.shader, "view"),
-  )
-  instanced.shader.locs[SLI.MATRIX_PROJECTION] = i32(
-    rl.GetShaderLocation(instanced.shader, "projection"),
-  )
-  append(&shaders, instanced)
-    
-  // //Textures
-  // textures := gen_texture_list()
-  // // Load Models
-  // cube := rl.LoadModel("res/models/cube.instanced.obj")
-  
-  // // Material Assignments
-  // instanced_assign := MatAssign{2, {"cube-color-atlas"}, 1, 0.0}
-  
-  // // Fix Cube Materials
-  // cube_mat_helper := gen_materials(
-  //   {instanced_assign, },// it seems you must keep the vars you point to
-  //   shaders,                           // in scope. makes sense
-  //   textures[:],
-  //   {},
-  // )
-  
-  // cube.materials = cube_mat_helper.pointer
-  
-  return Studio {
-    camera  = camera,
-    shaders = shaders,
-    follow_drift = 12.0,
-    pan_drift = 18.0,
-    cam_above = 1.5,
-    cam_behind = 3.5,
-  }
-}
-
 make_world_env_soa :: proc() -> (world: WorldEnvSOA) {
   world  = make_soa(WorldEnvSOA, 0, 100)
   return
 }
 
-make_shaders_list :: proc() -> [dynamic]ShaderSet {
-  out := make([dynamic]ShaderSet,0,10)
-  return out
+get_world_env_idx :: proc(thing: #soa ^WorldEnvSOA) -> int {
+  raw := transmute(runtime.Raw_Soa_Pointer)thing
+  return raw.index
 }
 
 // delete_*
@@ -124,20 +50,11 @@ make_shaders_list :: proc() -> [dynamic]ShaderSet {
 delete_game_context :: proc(game_context: GameContext) {
   ctx := game_context
   world := ctx.world
-  models := ctx.models
   combatants := ctx.combatants
   delete_msg_system(&ctx.msg_system)
-  delete_models(models)
   delete_studio(ctx.studio)
   delete(combatants)
   delete_world(world)
-}
-
-delete_models :: proc(models: map[string]rl.Model) {
-  _models := models
-  for _,model in _models {
-    rl.UnloadModel(model)
-  }
 }
 
 delete_world :: proc(world: WorldEnvSOA) {
@@ -156,7 +73,6 @@ delete_world :: proc(world: WorldEnvSOA) {
 GameContext :: struct {
   world: WorldEnvSOA,
   studio: Studio,
-  models: map[string]rl.Model,
   should: struct {
     draw_combat_log: bool,
     draw_combat_menu: bool,
@@ -180,7 +96,25 @@ GameContext :: struct {
 }
 
 WorldEnvSOA :: #soa[dynamic]WorldEnvEntity
-  
+
+// We want to draw changes in health in the air above the entity
+// as billboards, along with an indicator that the entity is
+// selected for some action. Since there should only be one thing
+// at a time that is selected, perhaps we want to reference the
+// position of the selected entity in the GameContext, but we
+// still need to attach something to the entities to draw things
+// like health, dialog, other stuffs, on multiple entiteis at a
+// time... Also, there is area of effect to consider where we may
+// have multiple things with a selection indicator... but maybe
+// a different indicator than the primary selection indicator?
+// The entire world has to be gone through if we only put selection
+// in WorldEnvEntity, whereas GameContext can house things that
+// require less work. If we can keep only a reasonable number of
+// things in the current world, it could be negligable to just
+// do the ECS thing... Cross that bridge when we get to it?
+// GameContext needs to house kinds of billboards, entities
+// should store which ones are active upon them and values
+// like text that should be drawn and duration.
 WorldEnvEntity :: struct {
   name: string `json:"name"`,
   model_name: string `json:"model_name"`,
@@ -206,22 +140,4 @@ WorldEnvEntity :: struct {
 
 TargetType :: enum {
   All, Enemy, Team,
-}
-
-ShaderSet :: struct {
-  name: string,
-  shader: rl.Shader,
-}
-
-// helpers
-get_shader_set :: proc(name: string) -> ShaderSet {
-  _vert := []string { ShaderDir, name, ".vs"}
-  _frag := []string { ShaderDir, name, ".fs"}
-  vert := cat_to_cstr(_vert)
-  frag := cat_to_cstr(_frag)
-  shader := rl.LoadShader(vert, frag)
-  return ShaderSet {
-    name = name,
-    shader = shader,
-  }
 }
