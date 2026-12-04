@@ -105,7 +105,7 @@ world_to_data :: proc(
           // write_indent(w)
           // wprintln(w, item, ",", sep = "")
           t := type_info_of(type_of(item)).variant
-          iostr_struct(w, item, &t.(Type_Info_Named))
+          iostr_struct(w, item, t.(^Type_Info_Named))
         }
         indent_ctl(.DecIndent)
         iostr_indent(w)
@@ -185,10 +185,10 @@ read_data_into_struct :: proc(strct: any, data: string) {
     // fld_name = fld_match.res
     fld := struct_field_by_name(strct.id, fld_parse.res)
     #partial switch info in type_info_base(type_info_of(fld.type.id)).variant {
-    case Type_Info_String:
+    case ^Type_Info_String:
       process_parse_res(&fld_parse, .ToNewline)
       write_struct_data(strct, fld.offset, fld_parse.data)
-    case Type_Info_Integer:
+    case ^Type_Info_Integer:
       process_parse_res(&fld_parse, .ToNewline)
       process_parse_res(&fld_parse, .DataToInt)
       if fld_parse.err == .Ok {
@@ -197,7 +197,7 @@ read_data_into_struct :: proc(strct: any, data: string) {
         println("parse_int failed:", fld_parse.data)
       }
       // printfln("Did we write? entity.%v = %v", fld_parse.res, struct_field_value_by_name(strct, fld_parse.res).(u32))
-    case Type_Info_Float:
+    case ^Type_Info_Float:
       process_parse_res(&fld_parse, .ToNewline)
       value, ok := parse_f64(strip_string(fld_parse.data))
       if ok {
@@ -205,14 +205,14 @@ read_data_into_struct :: proc(strct: any, data: string) {
       } else {
         println("parse_f64 failed:", fld_parse.data)
       }
-    case Type_Info_Union:
+    case ^Type_Info_Union:
       // unfinished: currently supports Maybe of Integer types only.
       // no other Unions or non-integer Maybe
       println("Maybe Union:", info.variants)
       if len(info.variants) == 1 {
         // Maybe(x)
         #partial switch _info in info.variants[0].variant {
-        case Type_Info_Integer:
+        case ^Type_Info_Integer:
           process_parse_res(&fld_parse, .ToNewline)
           process_parse_res(&fld_parse, .DataToInt)
           if fld_parse.err == .Ok {
@@ -227,17 +227,17 @@ read_data_into_struct :: proc(strct: any, data: string) {
         println("unhandled Union variant")
       }
       // printfln("Did we write? entity.%v = %v", fld_parse.res, struct_field_value_by_name(strct, fld_parse.res).(Maybe(u32)))
-    case Type_Info_Array:
+    case ^Type_Info_Array:
       write_struct_array_data(strct, fld, info, &fld_parse)
-    case Type_Info_Named:
+    case ^Type_Info_Named:
       // fixme: so far nothing has triggered this so I'm not entirely sure what to do here.
       process_parse_res(&fld_parse, .ToMatching)
       println("named:", strip_string(fld_parse.data))
-    case Type_Info_Struct:
+    case ^Type_Info_Struct:
       process_parse_res(&fld_parse, .ToMatching)
       fld_data := struct_field_value(strct, fld)
       read_data_into_struct(fld_data, fld_parse.data)
-    case Type_Info_Enum:
+    case ^Type_Info_Enum:
       process_parse_res(&fld_parse, .ToNewline)
       for enm, i in info.names {
         if enm == fld_parse.res {
@@ -246,7 +246,7 @@ read_data_into_struct :: proc(strct: any, data: string) {
           break
         }
       }
-    case Type_Info_Dynamic_Array:
+    case ^Type_Info_Dynamic_Array:
       write_struct_dyn_array_data(strct, fld, &fld_parse)
     case:
       println("unhandled info:", info)
@@ -267,7 +267,7 @@ toggle_boolean_fields :: proc(strct: any, field_names: []string) {
       if fld_name == name {
         _fld := struct_field_by_name(strct.id, name)
         #partial switch info in _fld.type.variant {
-        case Type_Info_Boolean:
+        case ^Type_Info_Boolean:
           ptr := cast(^bool)rawptr(uintptr(strct.data) + _fld.offset)
           ptr^ = true
           // printfln("Did we write? entity.%v = %t", name, struct_field_value_by_name(entity, name).(bool))
@@ -302,7 +302,7 @@ Dyn_Array_Append_Err :: enum {
 // the the dynamic array's element and the `elem` pass aren't equal. 
 dyn_array_append :: proc(anyray: any, elem: any) -> Dyn_Array_Append_Err {
   ray_info := type_info_base(type_info_of(anyray.id))
-  dyn_info, ok := ray_info.variant.(Type_Info_Dynamic_Array)
+  dyn_info, ok := ray_info.variant.(^Type_Info_Dynamic_Array)
   if !ok {
     return .NotDynArray
   } else if elem.id != dyn_info.elem.id {
@@ -480,7 +480,7 @@ write_struct_float :: proc(strct: any, offset: uintptr, data: f64, size: int) {
   }
 }
 
-write_struct_array_data :: proc(strct: any, fld: Struct_Field, info: Type_Info_Array, fld_parse: ^ParseRes) {
+write_struct_array_data :: proc(strct: any, fld: Struct_Field, info: ^Type_Info_Array, fld_parse: ^ParseRes) {
   process_parse_res(fld_parse, .ToMatching)
   // println("array:", fld_parse)
   data_list := split(strip_string(fld_parse.data), ",")
@@ -489,7 +489,7 @@ write_struct_array_data :: proc(strct: any, fld: Struct_Field, info: Type_Info_A
   }
   for n, idx in data_list {
     #partial switch _info in info.elem.variant {
-    case Type_Info_Float:
+    case ^Type_Info_Float:
       data, ok := parse_f64(n)
       if ok {
         // println("write float array", idx, data)
@@ -497,7 +497,7 @@ write_struct_array_data :: proc(strct: any, fld: Struct_Field, info: Type_Info_A
       } else {
         println("parse_f64 failed:", n)
       }
-    case Type_Info_Integer:
+    case ^Type_Info_Integer:
       data, ok := parse_int(n)
       if ok {
         // println("write int array", idx, data)
@@ -516,11 +516,11 @@ write_struct_dyn_array_data :: proc(strct: any, fld: Struct_Field, fld_parse: ^P
   t := typeid_elem(fld.type.id)
   ti := type_info_of(t)
   #partial switch _info in ti.variant {
-  case Type_Info_Named:
+  case ^Type_Info_Named:
     name := _info.name
     data := split(fld_parse.data, name)
     if len(data) > 1 {
-      elem_size := type_info_of(fld.type.id).variant.(Type_Info_Dynamic_Array).elem_size
+      elem_size := type_info_of(fld.type.id).variant.(^Type_Info_Dynamic_Array).elem_size
       data = data[1:]
       anyray := struct_field_value(strct, fld)
       if _data_alloc, err := mem.alloc_bytes(elem_size); err == .None {

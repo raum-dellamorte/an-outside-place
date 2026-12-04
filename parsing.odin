@@ -317,24 +317,24 @@ iostr_field :: proc(w: io.Stream, name: string, data: any, info: ^Type_Info) {
   iostr_indent(w)
   wprintf(w, "%v: ", name)
   base := type_info_base(info)
-  #partial switch &v in info.variant {
-  case Type_Info_Array:
+  #partial switch v in info.variant {
+  case ^Type_Info_Array:
     
-  case Type_Info_Named:
+  case ^Type_Info_Named:
     if is_enum(base) {
       wprint(w, data)
     } else if is_array(base) {
-      iostr_array(w, data, &base.variant.(Type_Info_Array))
+      iostr_array(w, data, base.variant.(^Type_Info_Array))
     } else {
-      iostr_struct(w, data, &v, false)
+      iostr_struct(w, data, v, false)
     }
-  case Type_Info_Integer: iostr_int(w, data, info.size, v.signed)
-  case Type_Info_Float: iostr_float(w, data, info.size)
+  case ^Type_Info_Integer: iostr_int(w, data, info.size, v.signed)
+  case ^Type_Info_Float: iostr_float(w, data, info.size)
   // case runtime.Type_Info_Rune:
-  case Type_Info_String:
+  case ^Type_Info_String:
     a := data.(string)
     wprint(w, a)
-  case Type_Info_Boolean:
+  case ^Type_Info_Boolean:
   }
   wprintln(w)
 }
@@ -410,11 +410,11 @@ iostr_float :: proc(w: io.Stream, data: any, size: int) {
 }
 
 iostr_for_each_raw :: proc(w: io.Stream, a_ptr: rawptr, ti: ^Type_Info, f: proc(io.Stream, any)) {
-  v := type_info_base(ti).variant.(Type_Info_Array)
+  v := type_info_base(ti).variant.(^Type_Info_Array)
   s := v.elem_size
   c := v.count
   #partial switch info in v.elem.variant {
-  case Type_Info_Integer:
+  case ^Type_Info_Integer:
     for i in 0..<c {
       if info.signed {
         switch s {
@@ -454,12 +454,12 @@ iostr_for_each_raw :: proc(w: io.Stream, a_ptr: rawptr, ti: ^Type_Info, f: proc(
         }
       }
     }
-  case Type_Info_Float:
+  case ^Type_Info_Float:
     a := cast([^]f32)a_ptr
     for i in 0..<c {
       f(w, a[i])
     }
-  case Type_Info_Named:
+  case ^Type_Info_Named:
     a := cast([^]type_of(v.elem.id))a_ptr
     for i in 0..<c {
       f(w, a[i])

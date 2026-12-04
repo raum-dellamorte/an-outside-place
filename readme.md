@@ -7,9 +7,9 @@ An Outside Place (Name Subject To Change)
 
 Odin is good.
 
-Compiles with [Odin version dev-2026-05](https://github.com/odin-lang/Odin/releases/tag/dev-2026-05)
+Compiles with [Odin version dev-2026-12](https://github.com/odin-lang/Odin/releases/tag/dev-2026-12)
 
-Tested on Linux and MacOS.
+Tested on Linux.
 
 At the moment, `odin run .` is what you need to run it. Installing Odin is beyond the scope of this Readme.md, and will remain so until such time as I change my mind.
 
@@ -24,10 +24,10 @@ I've had a combat system in my head for a long time that is mostly inspired by P
     - You may be using one Action Slot to move your character, another to get a spell ready to cast, and if you're OP, perhaps you're drinking a potion while you move.
     - Some Actions may temporarily prevent other Actions from processing (described below as 'blocking').
       - You could be preparing to cast a spell that takes all your concentration, preventing you from moving or defending yourself.
-- Turn order is decided by how long your Actions take.
+- Combat is not realtime, it plays like menu driven comboat, but turn order is decided by how long your Actions take.
   - Actions have a Prep stage, Perform/Cast stage, and Cooldown stage.
     - All stages are measured in Seconds.
-    - If Perform/Cast is more than 1 Second, it's Damage/Healing Over Time.
+    - If Perform/Cast is more than 1 Second and it's an attack or healing, it's Damage/Healing Over Time.
       - Movement will be 0 Prep but Perform time and Cooldown time will be based on distance, whether you're walking or running, and character stats like Dexterity, Athletics, Endurance, and/or Stamina. To Be Determined.
       - Perhaps your character depletes their Stamina while running, this would cause the Cooldown to become blocking, as described below.
     - Prep and Cooldown stages can be blocking, preventing other Actions from being processed. This means the blocking Prep or Cooldown is preventing time from passing for any other Action.
