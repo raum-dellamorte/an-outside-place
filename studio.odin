@@ -57,12 +57,17 @@ make_studio :: proc() -> Studio { // maybe take a Config struct? and an alloc?
   models := make(map[string]rl.Model)
   textures := gen_textures_map()
   billboards := make([dynamic]Billboard, 0, 50)
-  
+  combat_selector := CombatSelector {}
+  if tex, ok := textures["pixel-arrow-down"]; ok {
+    combat_selector.tex = tex
+  }
   return Studio {
     camera  = camera,
     shaders = shaders,
     models = models,
     textures = textures,
+    billboards = billboards,
+    combat_selector = combat_selector,
     follow_drift = 12.0,
     pan_drift = 18.0,
     cam_above = 1.5,
@@ -166,12 +171,30 @@ draw_gui :: proc(ctx: ^GameContext) {
 
 draw_billboards :: proc(ctx: ^GameContext) {
   for &board in ctx.studio.billboards {
+    if tex, ok := ctx.studio.textures[board.tex_str]; ok {
+      rect := rl.Rectangle { 0,0,f32(tex.width),f32(tex.height) }
+      rl.DrawBillboardRec(
+        ctx.studio.camera,
+        tex,
+        rect,
+        board.pos,
+        [2]f32{0.25,0.25},
+        rl.WHITE,
+      )
+    }
+  }
+  csel := &ctx.studio.combat_selector
+  if csel.display { // && csel.tex != {} { // We can just assume that it's set up if display is true... unless the texture failed to load...
+    tex := csel.tex
+    rect := rl.Rectangle { 0,0,f32(tex.width),f32(tex.height) }
+    pos := csel.pos
+    pos.y += ctx.sin * 0.1
     rl.DrawBillboardRec(
       ctx.studio.camera,
-      rl.Texture {}, // ctx.textures[board.tex_idx] ???
-      rl.Rectangle { x = 0, y = 0, width = 100, height = 100},
-      board.pos,
-      [2]f32{2,2},
+      tex,
+      rect,
+      pos,
+      [2]f32{0.25,0.25},
       rl.WHITE,
     )
   }
@@ -313,15 +336,22 @@ Studio :: struct {
   models: map[string]rl.Model,
   textures: map[string]rl.Texture,
   billboards: [dynamic]Billboard,
+  combat_selector: CombatSelector,
   follow_drift: f32,
   pan_drift: f32,
   cam_above: f32,
   cam_behind: f32,
 }
 
+CombatSelector :: struct {
+  pos: [3]f32,
+  display: bool,
+  tex: rl.Texture,
+}
+
 Billboard :: struct {
   pos: [3]f32,
-  rect: rl.Rectangle,
+  tex_str: string, 
 }
 
 ShaderSet :: struct {

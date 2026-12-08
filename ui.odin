@@ -77,6 +77,7 @@ combat_menu :: proc(ctx: ^GameContext) {
     select_first_target(ctx, player, .Enemy)
     ctx.should.draw_combat_menu = false
     ctx.should.wait_for_player = false
+    ctx.studio.combat_selector.display = false
   case .Cancel:
   case .NoOp:
   }

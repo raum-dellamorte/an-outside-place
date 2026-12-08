@@ -89,6 +89,7 @@ GameContext :: struct {
   fps: f64,
   tic_ready: bool,
   tic_counter: u64,
+  sin: f32,
   
   // I'm sure there will be other things to keep track of
 }

@@ -1,6 +1,7 @@
 package raumortis
 
 import "core:fmt"
+import "core:math"
 import la "core:math/linalg"
 // import "core:os"
 // import "core:slice"
@@ -143,6 +144,7 @@ main :: proc() {
       }
       tic_ready = false
       ctx^.tic_ready = true
+      ctx^.sin = f32(math.sin(tic_counter * (math.TAU / 1.5)))
       ctx^.tic_counter += 1
 		  if ctx.tic_counter % 5 == 0 {
         if autoscroll && !msg_on_last_page(&ctx.msg_system) {
@@ -402,7 +404,28 @@ select_next_action :: proc(ctx: ^GameContext, entity: #soa ^WorldEnvSOA) {
   if entity.is_player {
     ctx^.should.wait_for_player = true
     ctx^.should.draw_combat_menu = true
-    append(&entity.action_slots, ActionTracker { id = 1, focus = get_current_target(ctx,entity) } )
+    focus := get_current_target(ctx,entity)
+    target := &ctx.world[focus]
+    t_model := target.model
+    csel := &ctx.studio.combat_selector
+    if t_model != nil && t_model.meshCount > 0 {
+      t_ht :f32= 0.0
+      for mesh, i in t_model.meshes[:t_model.meshCount] {
+        bounds := rl.GetMeshBoundingBox(mesh)
+        m_ht := bounds.max.y
+        if i == 0 {
+          t_ht = m_ht
+        } else {
+          if m_ht > t_ht {
+            t_ht = m_ht
+          }
+        }
+      }
+      t_pos := target.pos + {0,t_ht + 0.3,0}
+      csel^.display = true
+      csel^.pos = t_pos
+    } 
+    append(&entity.action_slots, ActionTracker { id = 1, focus = focus } )
   } else {
     // At the moment, focus == 0 means that the player
     // is the focus so not declaring the focus here
