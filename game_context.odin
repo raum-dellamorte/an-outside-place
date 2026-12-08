@@ -29,9 +29,7 @@ make_game_context :: proc() -> GameContext {
     combat_menu = combat_menu,
     combatants = combatants,
     prev_calc_times = prev_calc_times,
-    calc_time_ptr = 0,
     prev_draw_times = prev_draw_times,
-    draw_time_ptr = 0,
   }
 }
 
