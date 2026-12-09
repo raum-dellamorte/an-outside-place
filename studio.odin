@@ -21,8 +21,9 @@ make_studio :: proc() -> Studio { // maybe take a Config struct? and an alloc?
     projection = rl.CameraProjection.PERSPECTIVE,
   }
   // Shaders
-  shaders := make_shaders_list()
-  if instanced, ok := load_shader_set(
+  shaders := make_shaders_map()
+  load_shader_set(
+    &shaders,
     "instanced",
     {
       {SLI.MATRIX_MVP, "mvp"},
@@ -31,16 +32,13 @@ make_studio :: proc() -> Studio { // maybe take a Config struct? and an alloc?
       {SLI.MATRIX_PROJECTION, "projection"},
     },
     {"yOffset"},
-  ); ok {
-    append(&shaders, instanced)
-  }
-  if model_opacity, ok := load_shader_set(
+  )
+  load_shader_set(
+    &shaders,
     "model_opacity",
     nil,
     {"opacity"}
-  ); ok {
-    append(&shaders, model_opacity)
-  }
+  )
   
   // // Material Assignments
   // instanced_assign := MatAssign{2, {"cube-color-atlas"}, 1, 0.0}
@@ -60,6 +58,8 @@ make_studio :: proc() -> Studio { // maybe take a Config struct? and an alloc?
   combat_selector := CombatSelector {}
   if tex, ok := textures["pixel-arrow-down"]; ok {
     combat_selector.tex = tex
+  } else {
+    println("Failed to get texture")
   }
   return Studio {
     camera  = camera,
@@ -75,8 +75,8 @@ make_studio :: proc() -> Studio { // maybe take a Config struct? and an alloc?
   }
 }
 
-make_shaders_list :: proc() -> [dynamic]ShaderSet {
-  out := make([dynamic]ShaderSet,0,10)
+make_shaders_map :: proc() -> map[string]ShaderSet {
+  out := make(map[string]ShaderSet)
   return out
 }
 
@@ -99,7 +99,7 @@ load_models :: proc(ctx: ^GameContext) {
   }
 }
 
-load_shader_set :: proc(name: string, default_values : []struct{id: SLI, name: cstring} = nil, extra_values : []string = nil) -> (set: ShaderSet, ok: bool) {
+load_shader_set :: proc(shaders: ^map[string]ShaderSet, name: string, default_values : []struct{id: SLI, name: cstring} = nil, extra_values : []string = nil) {
   _vert := []string { ShaderDir, name, ".vs"}
   vert := cat_to_cstr(_vert)
   if !os.exists(cast(string)vert) {
@@ -111,53 +111,49 @@ load_shader_set :: proc(name: string, default_values : []struct{id: SLI, name: c
     frag = nil
   }
   if vert == nil && frag == nil {
-    return {}, false
+    return
   }
   shader := rl.LoadShader(vert, frag)
   for valset in default_values {
     shader.locs[valset.id] = cast(i32)rl.GetShaderLocation(shader, valset.name)
   }
-  locs : [dynamic]ShaderLoc
+  locs := make([dynamic]ShaderLoc, 0, 10)
   if len(extra_values) > 0 {
-    locs := make([dynamic]ShaderLoc, 0, 10)
     for value in extra_values {
-      val := strings.unsafe_string_to_cstring(value)
+      val := strings.clone_to_cstring(value)
       loc := rl.GetShaderLocation(shader, val)
       append(&locs,{value, loc})
     }
   }
-  return ShaderSet {
+  shaders[name] = ShaderSet {
     name = name,
     shader = shader,
     locs = locs,
-  }, true
+  }
 }
 
 // draw_*
 
 draw_world :: proc(ctx: ^GameContext) {
+  shader := &ctx.studio.shaders["model_opacity"]
   for &thing in ctx.world {
     // rl.DrawCubeV(thing.pos, {f32(1), f32(1), f32(1)}, thing.color)
     transform := rl.Matrix(la.matrix4_from_trs(
       thing.pos, thing.rot, [3]f32{1,1,1},
     )) * thing.model^.transform
-    draw_model(thing.model,transform)
-  }
-}
-
-draw_model :: proc(
-  model: ^rl.Model,
-  transform: #row_major matrix[4,4]f32,
-  // need the ShaderSet and opacity maybe defaulted to 255?
-  shader: ^ShaderSet = nil,
-  shader_vals: []struct{name: string, val: f32} = {},
-) {
-  for i in 0..<model.meshCount {
-    rl.DrawMesh(
-      model.meshes[i],
-      model.materials[model.meshMaterial[i]],
-      transform,
-    )
+    for sloc in shader.locs {
+      if sloc.name == "opacity" {
+        opacity := thing.shader_opacity
+        rl.SetShaderValue(shader.shader,sloc.loc,&opacity,rl.ShaderUniformDataType.FLOAT)
+      }
+    }
+    for i in 0..<thing.model.meshCount {
+      rl.DrawMesh(
+        thing.model.meshes[i],
+        thing.model.materials[thing.model.meshMaterial[i]],
+        transform,
+      )
+    }
   }
 }
 
@@ -295,10 +291,6 @@ delete_studio :: proc(studio: Studio) {
   models := _studio.models
   textures := _studio.textures
   billboards := _studio.billboards
-	for _ in 0..<len(shaders) {
-    shader_set : ShaderSet = pop(&shaders)
-		rl.UnloadShader(shader_set.shader)
-	}
 	delete_shaders(shaders)
   delete_models(models)
   delete_textures(textures)
@@ -306,10 +298,11 @@ delete_studio :: proc(studio: Studio) {
 	// delete_mat_helper(mat_helper)
 }
 
-delete_shaders :: proc(shaders: [dynamic]ShaderSet) {
+delete_shaders :: proc(shaders: map[string]ShaderSet) {
   _shaders := shaders
-  for len(_shaders) > 0 {
-    set := pop(&_shaders)
+  for k,_ in _shaders {
+    _,set := delete_key(&_shaders,k)
+    rl.UnloadShader(set.shader)
     delete(set.locs)
   }
   delete(_shaders)
@@ -332,7 +325,7 @@ delete_textures :: proc(textures: map[string]rl.Texture) {
 // structs
 Studio :: struct {
   camera: rl.Camera3D,
-  shaders: [dynamic]ShaderSet,
+  shaders: map[string]ShaderSet,
   models: map[string]rl.Model,
   textures: map[string]rl.Texture,
   billboards: [dynamic]Billboard,

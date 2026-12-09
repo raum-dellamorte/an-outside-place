@@ -39,10 +39,28 @@ main :: proc() {
   data_to_world(&ctx.world, world_file)
   load_models(ctx)
   // For testing purposes, print out the world loaded from the world file
-  save_data, err := world_to_data(ctx.world)
-  if err == nil {
-    print(save_data)
+  // save_data, err := world_to_data(ctx.world)
+  // if err == nil {
+  //   print(save_data)
+  // }
+  
+  // Init shader vals
+  shader_name := "model_opacity"
+  for &thing in ctx.world {
+    opacity := f32(thing.color.a)/255.0
+    if shader, ok := &ctx.studio.shaders[shader_name]; ok {
+      for i in 0..<thing.model.meshCount {
+        mat := &thing.model.materials[thing.model.meshMaterial[i]]
+        mat^.shader = shader.shader
+      }
+      for sloc in shader.locs {
+        if sloc.name == "opacity" {
+          thing.shader_opacity = opacity
+        }
+      }
+    }
   }
+  // println(ctx.world)
   
   // Pre-game setup
   player := &ctx.world[0]
@@ -114,6 +132,7 @@ main :: proc() {
           r := thing.color.a - 25
           s : u8 = 4
           thing.color.a -= r > s ? s : 1
+          thing.shader_opacity = f32(thing.color.a)/255.0
         }
       }
       // universal user input
