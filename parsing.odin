@@ -24,10 +24,10 @@ split                      :: strings.split
 string_builder_make        :: strings.builder_make
 string_builder_destroy     :: strings.builder_destroy
 string_to_writer           :: strings.to_writer
-unsafe_string_to_cstring   :: strings.unsafe_string_to_cstring
+clone_to_cstring           :: strings.clone_to_cstring
 
 cat_to_cstr :: proc(s: []string) -> cstring {
-  return unsafe_string_to_cstring(concatenate(s))
+  return clone_to_cstring(concatenate(s))
 }
 
 ParseResError :: enum {

@@ -19,8 +19,7 @@ gen_textures_map :: proc() -> map[string]rl.Texture {
     "pixel-arrow-down", // Maybe don't hard code this
   }
   for file in files {
-    _file := []string { TextureDir, file, TextureExt }
-    c_file := strings.unsafe_string_to_cstring(strings.concatenate(_file))
+    c_file := cat_to_cstr({ TextureDir, file, TextureExt })
     out[file] = rl.LoadTexture(c_file)
   }
   return out
