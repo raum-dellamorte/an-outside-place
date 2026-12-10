@@ -5,6 +5,11 @@ make_action_tracker_list :: proc(len := 0, cap := 6) -> [dynamic]ActionTracker {
   return out
 }
 
+make_action_pool_list :: proc(len := 0, cap := 6) -> [dynamic]ActionIdx {
+  out := make([dynamic]ActionIdx,len,cap)
+  return out
+}
+
 make_action_tracker_list_from_slice :: proc(action_trackers: []ActionTracker) -> [dynamic]ActionTracker {
   out := make_action_tracker_list()
   for at in action_trackers {
@@ -65,6 +70,7 @@ ActionList :: [ActionIdx]ActionUnit {
 // Structs and enums
 
 ActionTrackers :: [dynamic]ActionTracker
+ActionPool :: [dynamic]ActionIdx
 
 ActionTypeEnum :: enum {
   PhysicalDamage,

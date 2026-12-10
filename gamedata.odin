@@ -146,6 +146,7 @@ data_to_world :: proc(world: ^WorldEnvSOA, data: string) {
   entity:WorldEnvEntity = {}
   entity.rot = quaternion128(1)
   entity.action_slots = make_action_tracker_list()
+  entity.action_pool = make_action_pool_list()
   before, ent, rem : = "", "", remove_comments(data)
   for ; len(rem) > 0 ; {
     before, ent, rem = three_strings(take_thru_matching(rem))

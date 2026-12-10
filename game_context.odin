@@ -133,6 +133,7 @@ WorldEnvEntity :: struct {
   health: u32 `json:"health"`,
   team: u32 `json:"team"`, 
   action_slots: ActionTrackers `json:"action_slots"`,
+  action_pool: ActionPool `json:"action_pool"`,
   max_action_slots: u32 `json:"max_action_slots"`,
   current_target: u32 `json:"current_target"`,
   shader_opacity: f32,
