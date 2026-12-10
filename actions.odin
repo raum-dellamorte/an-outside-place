@@ -1,7 +1,5 @@
 package raumortis
 
-ActionTrackers :: [dynamic]ActionTracker
-
 make_action_tracker_list :: proc(len := 0, cap := 6) -> [dynamic]ActionTracker {
   out := make([dynamic]ActionTracker,len,cap)
   return out
@@ -15,59 +13,88 @@ make_action_tracker_list_from_slice :: proc(action_trackers: []ActionTracker) ->
   return out
 }
 
-ActionList :: [?]ActionUnit {
-  ActionUnit {
+ActionIdx :: enum u32 {
+  None,
+  SwordAttack,
+  SheildBash,
+  Bite,
+  Claw,
+  Cure,
+  Stun,
+}
+
+ActionList :: [ActionIdx]ActionUnit {
+  .None = {
     name = "No Action",
   },
-  ActionUnit {
+  .SwordAttack = {
     name = "Sword Attack",
     prep = 3, perform = 2, cool = 2,
-    action = ActionAttack { damage_type = .PhysicalDamage, base_damage = 12, }
+    action = { action_type = .PhysicalDamage, base_unit = 12, }
   },
-  ActionUnit {
+  .SheildBash = {
+    name = "Sheild Bash",
+    prep = 2, perform = 1, cool = 5,
+    action = { action_type = .PhysicalDamage, base_unit = 5, side_effect = { kind = .Stun, desc = "Chance to apply Stun" },},
+  },
+  .Bite = {
     name = "Bite",
     prep = 5, perform = 3, cool = 8,
-    action = ActionAttack { damage_type = .PhysicalDamage, base_damage = 15, }
+    action = { action_type = .PhysicalDamage, base_unit = 15, }
   },
-  ActionUnit {
+  .Claw = {
     name = "Claw",
     prep = 2, perform = 1, cool = 5,
-    action = ActionAttack { damage_type = .PhysicalDamage, base_damage = 3, }
+    action = { action_type = .PhysicalDamage, base_unit = 3, }
   },
-  ActionUnit {
+  .Cure = {
+    name = "Cast Cure",
+    prep = 5, perform = 4, cool = 10,
+    action = { action_type = .Heal, base_unit = 20, }
+  },
+  .Stun = {
     name = "Stunned",
     blocking_cool = 10,
   },
-  // ActionUnit {
-  //   name = "Shield Bash",
-  //   prep = 5, perform = 3, cool = 8,
-  //   action = ActionSpell {  }
-  // },
 }
 
-DamageEnum :: enum {
+// SideEffectList :: [?]SideEffect {}
+
+// helpers
+
+// Structs and enums
+
+ActionTrackers :: [dynamic]ActionTracker
+
+ActionTypeEnum :: enum {
   PhysicalDamage,
   MagicalDamage,
+  Heal,
 }
 
-ActionAttack :: struct {
-  damage_type: DamageEnum,
-  base_damage: u32,
-  magic_damage: u32,
+SideEffectEnum :: enum {
+  None,
+  Stun,
+  Poison,
+  Slow,         // Increase 
+  DoubleVision, // Cut chance to hit in half
+  Blind,        // 10% chance to hit?
 }
 
-ActionSpell ::struct {
-  effect: u32, // to be determined
-  value: u32,
+SideEffect :: struct {
+  kind: SideEffectEnum,
+  desc: string,
+  action_idx: ActionIdx,
 }
 
-ActionType :: union {
-  ActionAttack,
-  ActionSpell,
+ActionEffect :: struct {
+  action_type: ActionTypeEnum,
+  base_unit: u32,
+  side_effect: SideEffect,
 }
 
 ActionTracker :: struct {
-  id: u32, // id 0 should be a no-op, action list immutable
+  idx: ActionIdx,
   focus: u32,
   timer: ActionTimer,
 }
@@ -81,8 +108,7 @@ ActionUnit :: struct {
   cool: u32,
   immediate_cast: bool, // do I need this?
   max_dist: f32,
-  // action: ActionType,
-  action: ActionAttack,
+  action: ActionEffect,
 }
 
 ActionStage :: enum {

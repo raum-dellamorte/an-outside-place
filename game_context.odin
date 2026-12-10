@@ -124,7 +124,7 @@ WorldEnvEntity :: struct {
   is_object: bool `json:"is_object"`,
   is_platform: bool `json:"is_platform"`,
   is_alive: bool `json:"is_alive"`,
-  action_is_blocking: Maybe(u32) `json:"action_is_blocking"`,
+  action_is_blocking: ActionIdx `json:"action_is_blocking"`,
   color: rl.Color `json:"color"`,
   pos: rl.Vector3 `json:"pos"`,
   rot: rl.Quaternion `json:"rot"`,

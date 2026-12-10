@@ -246,12 +246,13 @@ process_combat_tic :: proc(ctx: ^GameContext) { // In Combat!
       if ctx.should.wait_for_player { return }
     }
     action_loop: for &action_tracker, action_i in entity.action_slots {
-      if entity.action_is_blocking != nil && entity.action_is_blocking != action_tracker.id {
+      if entity.action_is_blocking != .None && entity.action_is_blocking != action_tracker.idx {
+        // I haven't tried a blocking action yet, this may be a bug
         continue action_loop
       }
       action_focus := &ctx.world[action_tracker.focus]
       stage_loop: for {
-        action := &action_list[action_tracker.id]
+        action := action_list[action_tracker.idx]
         // print("Entity:", entity.name, " Stage:", entity.action_timer.stage)
         switch action_tracker.timer.stage {
         case .Prep:
@@ -274,7 +275,7 @@ process_combat_tic :: proc(ctx: ^GameContext) { // In Combat!
           break stage_loop
         case .BlockingPrep:
           if action.blocking_prep != 0 && action_tracker.timer.seconds == 0 {
-            entity.action_is_blocking = action_tracker.id
+            entity.action_is_blocking = action_tracker.idx
             msg_add(&ctx.msg_system,
               entity.name, "focuses solely on", action.name,
               "against", action_focus.name,
@@ -284,7 +285,7 @@ process_combat_tic :: proc(ctx: ^GameContext) { // In Combat!
             action_tracker.timer.stage = .Perform
             continue stage_loop
           } else if action.blocking_prep == action_tracker.timer.seconds {
-            entity.action_is_blocking = nil
+            entity.action_is_blocking = .None
             action_tracker.timer.stage = .Perform
             action_tracker.timer.seconds = 0
           } else {
@@ -297,26 +298,26 @@ process_combat_tic :: proc(ctx: ^GameContext) { // In Combat!
           break stage_loop
         case .Perform:
           if action.perform != 0 && action_tracker.timer.seconds == 0 {
-            entity.action_is_blocking = action_tracker.id
+            entity.action_is_blocking = action_tracker.idx
             msg_add(&ctx.msg_system,
               entity.name, "uses", action.name,
               "against", action_focus.name,
             )
             msg_add(&ctx.msg_system,
               entity.name, "attacks", action_focus.name,
-              "for", action.action.base_damage, "damage over", action.perform,"seconds.",
+              "for", action.action.base_unit, "damage over", action.perform,"seconds.",
             )
           }
           if action.perform == action_tracker.timer.seconds {
-            entity.action_is_blocking = nil
+            entity.action_is_blocking = .None
             action_tracker.timer.stage = .BlockingCooldown
             action_tracker.timer.seconds = 0
             continue stage_loop
           }
           if action_focus.is_alive {
-            damage_this_tic := action.action.base_damage / action.perform
+            damage_this_tic := action.action.base_unit / action.perform
             if action.perform - action_tracker.timer.seconds == 1 {
-              damage_this_tic += (action.action.base_damage % damage_this_tic)
+              damage_this_tic += (action.action.base_unit % damage_this_tic)
             }
             if action_focus.health <= damage_this_tic {
               action_focus.health = 0
@@ -343,7 +344,7 @@ process_combat_tic :: proc(ctx: ^GameContext) { // In Combat!
           break stage_loop
         case .BlockingCooldown:
           if action.blocking_cool != 0 && action_tracker.timer.seconds == 0 {
-            entity.action_is_blocking = action_tracker.id
+            entity.action_is_blocking = action_tracker.idx
             msg_add(&ctx.msg_system,
               entity.name, "is paralyzed after using", action.name,
               "for", action.blocking_cool, "seconds.",
@@ -354,7 +355,7 @@ process_combat_tic :: proc(ctx: ^GameContext) { // In Combat!
             continue stage_loop
           } else if action.blocking_cool == action_tracker.timer.seconds {
             msg_add(&ctx.msg_system, entity.name, "recovers from paralysis induced by", action.name, ".")
-            entity.action_is_blocking = nil
+            entity.action_is_blocking = .None
             action_tracker.timer.stage = .Cooldown
             action_tracker.timer.seconds = 0
           } else {
@@ -444,13 +445,13 @@ select_next_action :: proc(ctx: ^GameContext, entity: #soa ^WorldEnvSOA) {
       csel^.display = true
       csel^.pos = t_pos
     } 
-    append(&entity.action_slots, ActionTracker { id = 1, focus = focus } )
+    append(&entity.action_slots, ActionTracker { idx = .SwordAttack, focus = focus } )
   } else {
     // At the moment, focus == 0 means that the player
     // is the focus so not declaring the focus here
     // inits the value at zero, and so we don't have
     // to specify the focus yet.
-    append(&entity.action_slots, ActionTracker { id = 2, focus = get_current_target(ctx,entity) } )
+    append(&entity.action_slots, ActionTracker { idx = .Bite, focus = get_current_target(ctx,entity) } )
   }
 }
 
