@@ -20,11 +20,16 @@ I've had a combat system in my head for a long time that is mostly inspired by P
 - Everything you can do in combat is an Action.
   - Moving, attacking, using items, casting spells, all Actions.
   - Your characters will have most likely 2 or 3 Action Slots.
+    - I'm thinking that it should be split into different kinds of actions like a slot for attack, a slot for item use, a slot for movement, and maybe a slot for support spells or something
+      - It doesn't really make sense to do a slash and a stab attack at the same time, so one slot for physical attacks would prevent that.
+      - It may be possible to move while casting fireballs, firing a gun or crossbow (depending on dexterity?), or walking and drinking a potion at the same time
+      - Some things would not be possible while moving, such as a complicated spell, nor would it make sense to use a sword attack while concentrating on said spell
+      - Multitasking could reduce the effectiveness of some actions, perhaps a stat might affect this. Some characters might be able to run and gun effectively while others would miss most of their shots. That kind of makes me want to have things like covering fire such that enemies would want to take cover giving an ally an opportunity to do something... I keep making it more complicated... Am I trying to simulate tabletop gameplay? Too ambitious.
   - Time passes for the Actions in each Slot simultaneously.
     - You may be using one Action Slot to move your character, another to get a spell ready to cast, and if you're OP, perhaps you're drinking a potion while you move.
     - Some Actions may temporarily prevent other Actions from processing (described below as 'blocking').
       - You could be preparing to cast a spell that takes all your concentration, preventing you from moving or defending yourself.
-- Combat is not realtime, it plays like menu driven comboat, but turn order is decided by how long your Actions take.
+- Combat is not realtime, it plays like menu driven combat, but turn order is decided by how long your Actions take.
   - Actions have a Prep stage, Perform/Cast stage, and Cooldown stage.
     - All stages are measured in Seconds.
     - If Perform/Cast is more than 1 Second and it's an attack or healing, it's Damage/Healing Over Time.
@@ -48,11 +53,12 @@ I've had a combat system in my head for a long time that is mostly inspired by P
 
 ## Status:
 
-- Graphics are not a priority so it's just Cubes fightin' other Cubes atm.
+- We're using a .glb model, a skeleton, instead of the cubes now! And there's a billboard (2D sprite in 3D space that always faces the camera) with an down arrow that points at the current target when you're in combat! And we're (I'm?) working on getting the combat menu working so that you can actually choose what you want to do! Getting closer... I don't look forward to character "AI". Eventually, enemies will have to be able to change their actions based on your actions...
+- Graphics are not a priority ~~so it's just Cubes fightin' other Cubes atm~~.
   - FIXME: If you die you can still move around but you can't pass through anything you haven't already killed (walls remain unimplemented, just live and dead Cubes). This is not a priority until the combat system is in a playable state. 
     - That gave me an idea for a maze wherein you have to defeat enemy obstacles to get by them. When dead you can't pass through living things or kill them, but you can now pass through spirit gates. You have to resurrect yourself to finish the maze. So you'll need to figure out when you need to be alive and when you need to be dead. Could be a mini game?
 - Overly complicated FPS display **now working**.
-  - I'm not using `rl.SetTargetFPS` or `rl.DrawFPS`. I rolled my own system for framerate independent movement which in turn made getting the effective FPS tricky. Actual FPS is much higher than what I display because movement is not processed until the next 60th of a second and the meantime is filled with Draw calls. Perhaps it's a bad idea to use Draw calls as a way of twiddling CPU/GPU thumbs. I won't know till much much later.
+  - I'm not using `rl.SetTargetFPS` or `rl.DrawFPS`. I rolled my own system for framerate independent movement which in turn made getting the effective FPS tricky. The effective FPS is 60, but the FPS I display is updated by how often we make draw calls. I'm seeing a framerate in excess of 170,000 on my machine because I'm drawing so few things. That could be an error in the way I calculate it... But if it's accurate, it should let me know when I'm doing something that eats up the processing power. Movement is not processed until the next 60th of a second but the main loop and its draw calls continue so expensive ops can be run between graphical changes such as movement.
 - The next major goal is Menu Driven Combat!
 
 ## Setting / Story
