@@ -131,14 +131,13 @@ world_to_data :: proc(
         // case ^Type_Info_Slice:
         // case ^Type_Info_Parameters:
         case ^Type_Info_Struct:
-          // elem_info.
-          val := struct_field_value(thing, fld).(ActionTrackers)
+          fld_val := struct_field_value(thing, fld)
+          anyray := (^Raw_Dynamic_Array)(val.data)
           iostr_indent(w)
           wprintln(w, fld.name, ": [", sep = "")
           indent_ctl(.IncIndent)
-          for item in val {
-            // write_indent(w)
-            // wprintln(w, item, ",", sep = "")
+          for i in 0..<anyray.len {
+            item := reflect.index(fld_val, i)
             t := type_info_of(type_of(item)).variant
             iostr_struct(w, item, t.(^Type_Info_Named))
           }
@@ -148,23 +147,26 @@ world_to_data :: proc(
         case ^Type_Info_Union:
           printfln("Unhandled dynamic array of Type_Info_Union:",fld.type)
         case ^Type_Info_Enum:
-          names := elem_base.variant.(^Type_Info_Enum).names
-          // println("Enum names:", names)
-          val := struct_field_value(thing, fld).([dynamic]ActionIdx)
+          fld_val := struct_field_value(thing, fld)
+          anyray := (^Raw_Dynamic_Array)(val.data)
           iostr_indent(w)
-          vlen := len(val)
-          if vlen > 0 {
+          if anyray.len > 0 {
             wprintln(w, fld.name, ": [", sep = "")
             indent_ctl(.IncIndent)
             iostr_indent(w)
-            for item, i in val {
-              if i < vlen - 1 {
-                wprint(w, names[item], ",", sep = "")
+            for i in 0..<anyray.len {
+              item := reflect.index(fld_val, i)
+              if name, ok := reflect.enum_name_from_value_any(item); ok {
+                if i < anyray.len - 1 {
+                  wprint(w, name, ",", sep = "")
+                } else {
+                  wprintln(w, name, ",", sep = "")
+                  indent_ctl(.DecIndent)
+                  iostr_indent(w)
+                  wprintln(w, "]", sep = "")
+                }
               } else {
-                wprintln(w, names[item], ",", sep = "")
-                indent_ctl(.DecIndent)
-                iostr_indent(w)
-                wprintln(w, "]", sep = "")
+                println("world_to_data: failed to acquire enum value name:",fld.name,i,item)
               }
             }
           } else {
