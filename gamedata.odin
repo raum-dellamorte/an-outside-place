@@ -4,6 +4,7 @@ import "base:intrinsics"
 import "core:mem"
 import "core:reflect"
 import "base:runtime"
+import "core:slice"
 
 type_info_base             :: runtime.type_info_base
 Raw_Dynamic_Array          :: runtime.Raw_Dynamic_Array
@@ -96,20 +97,91 @@ world_to_data :: proc(
         // wprintfln(w, "%v: Vector3{{x:%v, y:%v, z:%v}}", fld.name, val.x, val.y, val.z)
       // case is_pointer(fld.type) && is_dynamic_array(fld.type.variant.(Type_Info_Pointer).elem):
       case is_dynamic_array(fld.type):
-        // fixme: can't assume this is ActionTrackers
-        val := struct_field_value(thing, fld).(ActionTrackers)
-        iostr_indent(w)
-        wprintln(w, fld.name, ": [", sep = "")
-        indent_ctl(.IncIndent)
-        for item in val {
-          // write_indent(w)
-          // wprintln(w, item, ",", sep = "")
-          t := type_info_of(type_of(item)).variant
-          iostr_struct(w, item, t.(^Type_Info_Named))
+        elem_type := typeid_elem(fld.type.id)
+        elem_info := type_info_of(elem_type)
+        elem_base := type_info_base(elem_info)
+        val := struct_field_value(thing, fld)
+        // println("Field dynamic array:",fld.type)
+        #partial switch info in elem_base.variant {
+        case ^Type_Info_Named:
+          println("Unhandled dynamic array of Type_Info_Named:",fld.type)
+        case ^Type_Info_Integer:
+          println("Unhandled dynamic array of Type_Info_Integer:",fld.type)
+        case ^Type_Info_Rune:
+          println("Unhandled dynamic array of Type_Info_Rune:",fld.type)
+        case ^Type_Info_Float:
+          println("Unhandled dynamic array of Type_Info_Float:",fld.type)
+        // case ^Type_Info_Complex:
+        // case ^Type_Info_Quaternion:
+        case ^Type_Info_String:
+          println("Unhandled dynamic array of Type_Info_String:",fld.type)
+        case ^Type_Info_Boolean:
+          println("Unhandled dynamic array of Type_Info_Boolean:",fld.type)
+        // case ^Type_Info_Any:
+        // case ^Type_Info_Type_Id:
+        case ^Type_Info_Pointer:
+          println("Unhandled dynamic array of Type_Info_Pointer:",fld.type)
+        // case ^Type_Info_Multi_Pointer:
+        // case ^Type_Info_Procedure:
+        case ^Type_Info_Array:
+          println("Unhandled dynamic array of Type_Info_Array:",fld.type)
+        // case ^Type_Info_Enumerated_Array:
+        case ^Type_Info_Dynamic_Array:
+          println("Unhandled dynamic array of Type_Info_Dynamic_Array:",fld.type)
+        // case ^Type_Info_Slice:
+        // case ^Type_Info_Parameters:
+        case ^Type_Info_Struct:
+          // elem_info.
+          val := struct_field_value(thing, fld).(ActionTrackers)
+          iostr_indent(w)
+          wprintln(w, fld.name, ": [", sep = "")
+          indent_ctl(.IncIndent)
+          for item in val {
+            // write_indent(w)
+            // wprintln(w, item, ",", sep = "")
+            t := type_info_of(type_of(item)).variant
+            iostr_struct(w, item, t.(^Type_Info_Named))
+          }
+          indent_ctl(.DecIndent)
+          iostr_indent(w)
+          wprintln(w, "]", sep = "")          
+        case ^Type_Info_Union:
+          printfln("Unhandled dynamic array of Type_Info_Union:",fld.type)
+        case ^Type_Info_Enum:
+          names := elem_base.variant.(^Type_Info_Enum).names
+          // println("Enum names:", names)
+          val := struct_field_value(thing, fld).([dynamic]ActionIdx)
+          iostr_indent(w)
+          vlen := len(val)
+          if vlen > 0 {
+            wprintln(w, fld.name, ": [", sep = "")
+            indent_ctl(.IncIndent)
+            iostr_indent(w)
+            for item, i in val {
+              if i < vlen - 1 {
+                wprint(w, names[item], ",", sep = "")
+              } else {
+                wprintln(w, names[item], ",", sep = "")
+                indent_ctl(.DecIndent)
+                iostr_indent(w)
+                wprintln(w, "]", sep = "")
+              }
+            }
+          } else {
+            wprintln(w, fld.name, ": []", sep = "")
+          }
+        // case ^Type_Info_Map:
+        // case ^Type_Info_Bit_Set:
+        // case ^Type_Info_Simd_Vector:
+        // case ^Type_Info_Matrix:
+        // case ^Type_Info_Soa_Pointer:
+        // case ^Type_Info_Bit_Field:
+        // case ^Type_Info_Fixed_Capacity_Dynamic_Array:
+        case:
+          println("Unhandled dynamic array subtype:",fld.type)
         }
-        indent_ctl(.DecIndent)
-        iostr_indent(w)
-        wprintln(w, "]", sep = "")
+      // case:
+      //   println("Unhandled field type:",fld.tag,fld.type)
       }
     }
     // boolean Properties
@@ -515,8 +587,8 @@ write_struct_array_data :: proc(strct: any, fld: Struct_Field, info: ^Type_Info_
 write_struct_dyn_array_data :: proc(strct: any, fld: Struct_Field, fld_parse: ^ParseRes) {
   process_parse_res(fld_parse, .ToMatching)
   t := typeid_elem(fld.type.id)
-  ti := type_info_of(t)
-  #partial switch _info in ti.variant {
+  tib := type_info_base(type_info_of(t))
+  #partial switch _info in tib.variant {
   case ^Type_Info_Named:
     name := _info.name
     data := split(fld_parse.data, name)
@@ -543,6 +615,51 @@ write_struct_dyn_array_data :: proc(strct: any, fld: Struct_Field, fld_parse: ^P
           mem.zero_explicit(raw_data(_data_alloc), elem_size)
         } // todo: else it didn't work
         mem.free_with_size(raw_data(_data_alloc), elem_size)
+      }
+    }
+  case ^Type_Info_Enum:
+    enum_info := tib.variant.(^Type_Info_Enum)
+    data := split(trim_suffix(fld_parse.data,","),",")
+    anyray := struct_field_value(strct, fld)
+    ray_info := type_info_base(type_info_of(anyray.id))
+    dyn_info := ray_info.variant.(^Type_Info_Dynamic_Array)
+    names := enum_info.names
+    for datum in data[:] {
+      if idx, ok := slice.linear_search(names[:], datum); ok {
+        enum_val := enum_info.values[idx]
+        val : any
+        v8: u8
+        v16: u16
+        v32: u32
+        v64: u64
+        switch dyn_info.elem_size {
+        case 1:
+          v8 = u8(enum_val)
+          val = any{rawptr(&v8), dyn_info.elem.id}
+        case 2:
+          v16 = u16(enum_val)
+          val = any{rawptr(&v16), dyn_info.elem.id}
+        case 4:
+          v32 = u32(enum_val)
+          val = any{rawptr(&v32), dyn_info.elem.id}
+        case 8:
+          v64 = u64(enum_val)
+          val = any{rawptr(&v64), dyn_info.elem.id}
+        case:
+          assert(false, "Unsupported enum backing size")
+        }
+        switch dyn_array_append(anyray, val) {
+        case .NotDynArray:
+          println("read_data_into_struct>dyn_array_append: 'anyray' not a dynamic array:", typeid_of(type_of(anyray.id)), datum)
+        case .ElemWrongType:
+          println("read_data_into_struct>dyn_array_append: typeid of 'elem' does not match 'anyray' element typeid:", dyn_info.elem.id,val.id, datum)
+        case .NewLengthNotAsExpected:
+          println("read_data_into_struct>dyn_array_append: wrong length reported after append:", typeid_of(type_of(anyray)), datum)
+        case .Ok:
+          // Success!
+        }
+      } else {
+        printfln("No matching enum value for:",datum,"in enum:",t,names)
       }
     }
   case:

@@ -10,6 +10,9 @@ Entity{
   prev_pos: [
     0,0,0,
   ]
+  action_pool: [
+    SwordAttack,SheildBash,
+  ]
   health: 100
   team: 0
   # action_is_blocking: 1
