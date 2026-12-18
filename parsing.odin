@@ -19,12 +19,13 @@ parse_f64                  :: strconv.parse_f64
 parse_uint                 :: strconv.parse_uint
 parse_int                  :: strconv.parse_int
 
+clone_to_cstring           :: strings.clone_to_cstring
 concatenate                :: strings.concatenate
 split                      :: strings.split
 string_builder_make        :: strings.builder_make
 string_builder_destroy     :: strings.builder_destroy
 string_to_writer           :: strings.to_writer
-clone_to_cstring           :: strings.clone_to_cstring
+trim_suffix                :: strings.trim_suffix
 
 cat_to_cstr :: proc(s: []string) -> cstring {
   return clone_to_cstring(concatenate(s))
