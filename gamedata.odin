@@ -6,37 +6,53 @@ import "core:reflect"
 import "base:runtime"
 import "core:slice"
 
-type_info_base             :: runtime.type_info_base
-Raw_Dynamic_Array          :: runtime.Raw_Dynamic_Array
-Type_Info                  :: runtime.Type_Info
-Type_Info_Array            :: runtime.Type_Info_Array
-Type_Info_Boolean          :: runtime.Type_Info_Boolean
-Type_Info_Dynamic_Array    :: runtime.Type_Info_Dynamic_Array
-Type_Info_Enum             :: runtime.Type_Info_Enum
-Type_Info_Enum_Value       :: runtime.Type_Info_Enum_Value
-Type_Info_Float            :: runtime.Type_Info_Float
-Type_Info_Integer          :: runtime.Type_Info_Integer
-Type_Info_Named            :: runtime.Type_Info_Named
-Type_Info_Pointer          :: runtime.Type_Info_Pointer
-Type_Info_Rune             :: runtime.Type_Info_Rune
-Type_Info_String           :: runtime.Type_Info_String
-Type_Info_Struct           :: runtime.Type_Info_Struct
-Type_Info_Union            :: runtime.Type_Info_Union
+type_info_base                           :: runtime.type_info_base
+Raw_Dynamic_Array                        :: runtime.Raw_Dynamic_Array
+Type_Info                                :: runtime.Type_Info
+Type_Info_Any                            :: runtime.Type_Info_Any
+Type_Info_Array                          :: runtime.Type_Info_Array
+Type_Info_Bit_Field                      :: runtime.Type_Info_Bit_Field
+Type_Info_Bit_Set                        :: runtime.Type_Info_Bit_Set
+Type_Info_Boolean                        :: runtime.Type_Info_Boolean
+Type_Info_Complex                        :: runtime.Type_Info_Complex
+Type_Info_Dynamic_Array                  :: runtime.Type_Info_Dynamic_Array
+Type_Info_Enum                           :: runtime.Type_Info_Enum
+Type_Info_Enum_Value                     :: runtime.Type_Info_Enum_Value
+Type_Info_Enumerated_Array               :: runtime.Type_Info_Enumerated_Array
+Type_Info_Fixed_Capacity_Dynamic_Array   :: runtime.Type_Info_Fixed_Capacity_Dynamic_Array
+Type_Info_Float                          :: runtime.Type_Info_Float
+Type_Info_Integer                        :: runtime.Type_Info_Integer
+Type_Info_Map                            :: runtime.Type_Info_Map
+Type_Info_Matrix                         :: runtime.Type_Info_Matrix
+Type_Info_Multi_Pointer                  :: runtime.Type_Info_Multi_Pointer
+Type_Info_Named                          :: runtime.Type_Info_Named
+Type_Info_Procedure                      :: runtime.Type_Info_Procedure
+Type_Info_Quaternion                     :: runtime.Type_Info_Quaternion
+Type_Info_Parameters                     :: runtime.Type_Info_Parameters
+Type_Info_Pointer                        :: runtime.Type_Info_Pointer
+Type_Info_Rune                           :: runtime.Type_Info_Rune
+Type_Info_Simd_Vector                    :: runtime.Type_Info_Simd_Vector
+Type_Info_Slice                          :: runtime.Type_Info_Slice
+Type_Info_Soa_Pointer                    :: runtime.Type_Info_Soa_Pointer
+Type_Info_String                         :: runtime.Type_Info_String
+Type_Info_Struct                         :: runtime.Type_Info_Struct
+Type_Info_Type_Id                        :: runtime.Type_Info_Type_Id
+Type_Info_Union                          :: runtime.Type_Info_Union
 
-struct_field_names         :: reflect.struct_field_names
-struct_field_count         :: reflect.struct_field_count
-struct_field_at            :: reflect.struct_field_at
-struct_field_by_name       :: reflect.struct_field_by_name
-struct_field_value         :: reflect.struct_field_value
-struct_field_value_by_name :: reflect.struct_field_value_by_name
-typeid_elem                :: reflect.typeid_elem
-is_array                   :: reflect.is_array
-is_boolean                 :: reflect.is_boolean
-is_dynamic_array           :: reflect.is_dynamic_array
-is_enum                    :: reflect.is_enum
-is_pointer                 :: reflect.is_pointer
-is_string                  :: reflect.is_string
-Struct_Field               :: reflect.Struct_Field
+struct_field_names                       :: reflect.struct_field_names
+struct_field_count                       :: reflect.struct_field_count
+struct_field_at                          :: reflect.struct_field_at
+struct_field_by_name                     :: reflect.struct_field_by_name
+struct_field_value                       :: reflect.struct_field_value
+struct_field_value_by_name               :: reflect.struct_field_value_by_name
+typeid_elem                              :: reflect.typeid_elem
+is_array                                 :: reflect.is_array
+is_boolean                               :: reflect.is_boolean
+is_dynamic_array                         :: reflect.is_dynamic_array
+is_enum                                  :: reflect.is_enum
+is_pointer                               :: reflect.is_pointer
+is_string                                :: reflect.is_string
+Struct_Field                             :: reflect.Struct_Field
 
 world_to_data :: proc(
   world: WorldEnvSOA, allocator := context.allocator, loc := #caller_location
@@ -102,34 +118,43 @@ world_to_data :: proc(
         elem_base := type_info_base(elem_info)
         val := struct_field_value(thing, fld)
         // println("Field dynamic array:",fld.type)
-        #partial switch info in elem_base.variant {
+        switch info in elem_base.variant {
         case ^Type_Info_Named:
-          println("Unhandled dynamic array of Type_Info_Named:",fld.type)
+          println("Unhandled dynamic array of Type_Info_Named:",fld)
         case ^Type_Info_Integer:
-          println("Unhandled dynamic array of Type_Info_Integer:",fld.type)
+          println("Unhandled dynamic array of Type_Info_Integer:",fld)
         case ^Type_Info_Rune:
-          println("Unhandled dynamic array of Type_Info_Rune:",fld.type)
+          println("Unhandled dynamic array of Type_Info_Rune:",fld)
         case ^Type_Info_Float:
-          println("Unhandled dynamic array of Type_Info_Float:",fld.type)
-        // case ^Type_Info_Complex:
-        // case ^Type_Info_Quaternion:
+          println("Unhandled dynamic array of Type_Info_Float:",fld)
+        case ^Type_Info_Complex:
+          println("Unhandled dynamic array of Type_Info_Complex:",fld)
+        case ^Type_Info_Quaternion:
+          println("Unhandled dynamic array of Type_Info_Quaternion:",fld)
         case ^Type_Info_String:
-          println("Unhandled dynamic array of Type_Info_String:",fld.type)
+          println("Unhandled dynamic array of Type_Info_String:",fld)
         case ^Type_Info_Boolean:
-          println("Unhandled dynamic array of Type_Info_Boolean:",fld.type)
-        // case ^Type_Info_Any:
-        // case ^Type_Info_Type_Id:
+          println("Unhandled dynamic array of Type_Info_Boolean:",fld)
+        case ^Type_Info_Any:
+          println("Unhandled dynamic array of Type_Info_Any:",fld)
+        case ^Type_Info_Type_Id:
+          println("Unhandled dynamic array of Type_Info_Type_Id:",fld)
         case ^Type_Info_Pointer:
-          println("Unhandled dynamic array of Type_Info_Pointer:",fld.type)
-        // case ^Type_Info_Multi_Pointer:
-        // case ^Type_Info_Procedure:
+          println("Unhandled dynamic array of Type_Info_Pointer:",fld)
+        case ^Type_Info_Multi_Pointer:
+          println("Unhandled dynamic array of Type_Info_Multi_Pointer:",fld)
+        case ^Type_Info_Procedure:
+          println("Unhandled dynamic array of Type_Info_Procedure:",fld)
         case ^Type_Info_Array:
-          println("Unhandled dynamic array of Type_Info_Array:",fld.type)
-        // case ^Type_Info_Enumerated_Array:
+          println("Unhandled dynamic array of Type_Info_Array:",fld)
+        case ^Type_Info_Enumerated_Array:
+          println("Unhandled dynamic array of Type_Info_Enumerated_Array:",fld)
         case ^Type_Info_Dynamic_Array:
-          println("Unhandled dynamic array of Type_Info_Dynamic_Array:",fld.type)
-        // case ^Type_Info_Slice:
-        // case ^Type_Info_Parameters:
+          println("Unhandled dynamic array of Type_Info_Dynamic_Array:",fld)
+        case ^Type_Info_Slice:
+          println("Unhandled dynamic array of Type_Info_Slice:",fld)
+        case ^Type_Info_Parameters:
+          println("Unhandled dynamic array of Type_Info_Parameters:",fld)
         case ^Type_Info_Struct:
           fld_val := struct_field_value(thing, fld)
           anyray := (^Raw_Dynamic_Array)(val.data)
@@ -172,15 +197,20 @@ world_to_data :: proc(
           } else {
             wprintln(w, fld.name, ": []", sep = "")
           }
-        // case ^Type_Info_Map:
-        // case ^Type_Info_Bit_Set:
-        // case ^Type_Info_Simd_Vector:
-        // case ^Type_Info_Matrix:
-        // case ^Type_Info_Soa_Pointer:
-        // case ^Type_Info_Bit_Field:
-        // case ^Type_Info_Fixed_Capacity_Dynamic_Array:
-        case:
-          println("Unhandled dynamic array subtype:",fld.type)
+        case ^Type_Info_Map:
+          printfln("Unhandled dynamic array of Type_Info_Map:",fld)
+        case ^Type_Info_Bit_Set:
+          printfln("Unhandled dynamic array of Type_Info_Bit_Set:",fld)
+        case ^Type_Info_Simd_Vector:
+          printfln("Unhandled dynamic array of Type_Info_Simd_Vector:",fld)
+        case ^Type_Info_Matrix:
+          printfln("Unhandled dynamic array of Type_Info_Matrix:",fld)
+        case ^Type_Info_Soa_Pointer:
+          printfln("Unhandled dynamic array of Type_Info_Soa_Pointer:",fld)
+        case ^Type_Info_Bit_Field:
+          printfln("Unhandled dynamic array of Type_Info_Bit_Field:",fld)
+        case ^Type_Info_Fixed_Capacity_Dynamic_Array:
+          printfln("Unhandled dynamic array of Type_Info_Fixed_Capacity_Dynamic_Array:",fld)
         }
       // case:
       //   println("Unhandled field type:",fld.tag,fld.type)
