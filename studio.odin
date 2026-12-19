@@ -213,9 +213,19 @@ draw_combat_menu :: proc(ctx: ^GameContext) {
   cm: ^UiWindow = &ctx.combat_menu
   rl.DrawRectangleRounded(cm.bounds, .15, 5, { 100, 100, 100, 190 } )
   // 
-  {
-    txt := "Sword Attack"
-    txt_y := i32(cm.txt_bounds.y) //  + (cast(i32)i * 25)
+  action_list := ActionList
+  player_character := ctx.world[0]
+  for action_idx, i in player_character.action_pool {
+    if i == player_character.menu_selection {
+      rl.DrawRectangleRounded(rl.Rectangle {
+        x = cm.bounds.x + 5,
+        y = cm.bounds.y + 6 + (cast(f32)i * 25),
+        width = cm.bounds.width - 10,
+        height = 28,
+      }, .45, 10, { 150, 0, 80, 190 } )
+    }
+    txt := action_list[action_idx].name
+    txt_y := i32(cm.txt_bounds.y) + (cast(i32)i * 25)
     rl.DrawText(rl.TextFormat("%s", txt), i32(cm.txt_bounds.x), txt_y, 20, rl.PURPLE)
   }
 }

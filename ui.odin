@@ -59,12 +59,18 @@ combat_menu :: proc(ctx: ^GameContext) {
   if !ctx.should.wait_for_player { return }
   action_list := ActionList
   ctx := ctx
-  // Need a player menu struct in the GameContext.
-  // Use the switch statement to manipulate the state
-  // of the menu.
+  player_character := &ctx.world[0]
   switch get_menu_input() {
   case .Up:
+    player_character^.menu_selection -= 1
+    if player_character.menu_selection < 0 {
+      player_character^.menu_selection = len(player_character.action_pool) - 1
+    }
   case .Dn:
+    player_character^.menu_selection += 1
+    if player_character.menu_selection > len(player_character.action_pool) - 1 {
+      player_character^.menu_selection = 0
+    }
   case .Lt:
   case .Rt:
   case .Select:
