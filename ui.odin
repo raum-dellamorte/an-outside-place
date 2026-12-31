@@ -56,7 +56,7 @@ new_combat_menu :: proc() -> UiWindow {
 }
 
 combat_menu :: proc(ctx: ^GameContext) {
-  if !ctx.should.wait_for_player { return }
+  if !ctx.should.draw_combat_menu { return }
   action_list := ActionList
   ctx := ctx
   player_character := &ctx.world[0]
@@ -81,9 +81,9 @@ combat_menu :: proc(ctx: ^GameContext) {
     // stop displaying the menu.
     player := &ctx.world[0]
     select_first_target(ctx, player, .Enemy)
-    ctx.should.draw_combat_menu = false
-    ctx.should.wait_for_player = false
-    ctx.studio.combat_selector.display = false
+    ctx^.should.draw_combat_menu = false
+    ctx^.selection_made = true
+    ctx^.studio.combat_selector.display = false
   case .Cancel:
   case .NoOp:
   }

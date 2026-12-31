@@ -74,7 +74,6 @@ GameContext :: struct {
   should: struct {
     draw_combat_log: bool,
     draw_combat_menu: bool,
-    wait_for_player: bool,
   },
   msg_system: MsgSystem,
   combat_log: UiWindow,
@@ -87,6 +86,7 @@ GameContext :: struct {
   draw_time_ptr: int,
   avg_draw_time: f64,
   fps: f64,
+  selection_made: bool,
   tic_ready: bool,
   tic_counter: u64,
   sin: f32,

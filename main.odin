@@ -123,7 +123,8 @@ main :: proc() {
         }
         // Check Collision
         check_for_collisions(ctx)
-      } else { // In Combat!
+      }
+      if len(ctx.combatants) > 1 { // In Combat!
         combat_menu(ctx)
         process_combat_tic(ctx)
       }
@@ -138,7 +139,7 @@ main :: proc() {
       // universal user input
       switch {
       case rl.IsKeyPressed(.T) : { ctx^.should.draw_combat_log = !ctx.should.draw_combat_log }
-      case rl.IsKeyPressed(.TAB) : { ctx^.should.draw_combat_menu = !ctx.should.draw_combat_menu }
+      // case rl.IsKeyPressed(.TAB) : { ctx^.should.draw_combat_menu = !ctx.should.draw_combat_menu }
       }
       // if mouse is inside combat log bounds
       // check for and apply scrolling
@@ -235,7 +236,6 @@ check_for_collisions :: proc(ctx: ^GameContext) {
 }
 
 process_combat_tic :: proc(ctx: ^GameContext) { // In Combat!
-  if ctx.should.wait_for_player { return }
   action_list := ActionList
   ctx := ctx
   fight_loop: for i in ctx.combatants {
@@ -243,7 +243,7 @@ process_combat_tic :: proc(ctx: ^GameContext) { // In Combat!
     if !entity.is_alive { continue fight_loop }
     if cast(u32)len(entity.action_slots) < entity.max_action_slots {
       select_next_action(ctx, entity)
-      if ctx.should.wait_for_player { return }
+      if ctx.should.draw_combat_menu { return }
     }
     action_loop: for &action_tracker, action_i in entity.action_slots {
       if entity.action_is_blocking != .None && entity.action_is_blocking != action_tracker.idx {
@@ -410,6 +410,8 @@ process_combat_tic :: proc(ctx: ^GameContext) { // In Combat!
       // temperment or ruthlessness of the enemy, they'll either use the surrendered ally as a
       // hostage or leave them locked up to go fight, giving the ally a chance to pick the lock
       // and escape. Too much ambition...
+      player^.menu_selection = 0
+      ctx^.should.draw_combat_menu = false
       combat_ended = true;
       break
     }
@@ -422,30 +424,34 @@ process_combat_tic :: proc(ctx: ^GameContext) { // In Combat!
 
 select_next_action :: proc(ctx: ^GameContext, entity: #soa ^WorldEnvSOA) {
   if entity.is_player {
-    ctx^.should.wait_for_player = true
-    ctx^.should.draw_combat_menu = true
-    focus := get_current_target(ctx,entity)
-    target := &ctx.world[focus]
-    t_model := target.model
-    csel := &ctx.studio.combat_selector
-    if t_model != nil && t_model.meshCount > 0 {
-      t_ht :f32= 0.0
-      for mesh, i in t_model.meshes[:t_model.meshCount] {
-        bounds := rl.GetMeshBoundingBox(mesh)
-        m_ht := bounds.max.y
-        if i == 0 {
-          t_ht = m_ht
-        } else {
-          if m_ht > t_ht {
+    if ctx.selection_made {
+      focus := get_current_target(ctx,entity)
+      append(&entity.action_slots, ActionTracker { idx = entity.action_pool[entity.menu_selection], focus = focus } )
+      ctx^.selection_made = false
+    } else {
+      ctx^.should.draw_combat_menu = true
+      focus := get_current_target(ctx,entity)
+      target := &ctx.world[focus]
+      t_model := target.model
+      csel := &ctx.studio.combat_selector
+      if t_model != nil && t_model.meshCount > 0 {
+        t_ht :f32= 0.0
+        for mesh, i in t_model.meshes[:t_model.meshCount] {
+          bounds := rl.GetMeshBoundingBox(mesh)
+          m_ht := bounds.max.y
+          if i == 0 {
             t_ht = m_ht
+          } else {
+            if m_ht > t_ht {
+              t_ht = m_ht
+            }
           }
         }
+        t_pos := target.pos + {0,t_ht + 0.3,0}
+        csel^.display = true
+        csel^.pos = t_pos
       }
-      t_pos := target.pos + {0,t_ht + 0.3,0}
-      csel^.display = true
-      csel^.pos = t_pos
-    } 
-    append(&entity.action_slots, ActionTracker { idx = .SwordAttack, focus = focus } )
+    }
   } else {
     // At the moment, focus == 0 means that the player
     // is the focus so not declaring the focus here
