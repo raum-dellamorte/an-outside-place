@@ -453,10 +453,6 @@ select_next_action :: proc(ctx: ^GameContext, entity: #soa ^WorldEnvSOA) {
       }
     }
   } else {
-    // At the moment, focus == 0 means that the player
-    // is the focus so not declaring the focus here
-    // inits the value at zero, and so we don't have
-    // to specify the focus yet.
     append(&entity.action_slots, ActionTracker { idx = .Bite, focus = get_current_target(ctx,entity) } )
   }
 }

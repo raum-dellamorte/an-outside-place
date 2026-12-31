@@ -74,11 +74,9 @@ combat_menu :: proc(ctx: ^GameContext) {
   case .Lt:
   case .Rt:
   case .Select:
-    // If the selected thing is an action, add that action
-    // to the player's action slots.
-    // If it's a submenu, enter the submenu.
-    // Temporarily, we can just assign Sword Attack and
-    // stop displaying the menu.
+    // Tell `select_next_action` that we've made a selection and
+    // it will use the current `menu_selection`.
+    // Todo: If it's a submenu, enter the submenu.
     player := &ctx.world[0]
     select_first_target(ctx, player, .Enemy)
     ctx^.should.draw_combat_menu = false
